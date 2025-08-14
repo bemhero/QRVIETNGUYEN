@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>TẠO MÃ QR</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: linear-gradient(135deg, #00a5c8, #004b66); /* màu xanh logo */
+}
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+    background: #fff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    border-radius: 12px;
+    margin-top: 30px;
+}
+.logo {
+    text-align: center;
+    margin-bottom: 10px;
+}
+.logo img {
+    max-width: 320px;
+    height: auto;
+}
+h2 {
+    text-align: center;
+    margin: 10px 0;
+    color: #004b66; /* xanh đậm logo */
+}
+.controls {
+    text-align: center;
+    margin-bottom: 15px;
+}
+input[type="file"], select, button {
+    padding: 8px 12px;
+    margin: 5px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+}
+button {
+    background: #00a5c8; /* xanh nhạt logo */
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    transition: 0.3s;
+}
+button:hover {
+    background: #004b66; /* xanh đậm logo */
+}
+.page {
+    display: flex;
+    flex-wrap: wrap;
+    width: 210mm;
+    margin: auto;
+    gap: 2mm;
+}
+.label {
+    display: flex;
+    width: calc(100mm - 1mm);
+    height: calc(50mm - 1mm);
+    padding: 5mm;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    page-break-inside: avoid;
+    position: relative;
+}
+.label-number {
+    position: absolute;
+    top: 2mm;
+    left: 2mm;
+    font-size: 8pt;
+    color: #555;
+}
+.qr {
+    flex: 0 0 auto;
+    margin-top: 5mm;
+    margin-right: 4mm;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+}
+.text {
+    flex: 1;
+    font-size: 11pt;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 5mm;
+    }
+    body {
+        margin: 0;
+        padding: 0;
+        background: none;
+    }
+    .container {
+        box-shadow: none;
+        background: none;
+        margin: 0;
+        padding: 0;
+    }
+    input, button, select {
+        display: none;
+    }
+    .page {
+        width: auto;
+    }
+    .label {
+        page-break-inside: avoid;
+    }
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<div class="container">
+    <div class="logo">
+        <img src="471159303_526246407043653_3620813069794379908_n.jpg" alt="Logo Viet Nguyen Precision">
+    </div>
+    <h2>TẠO MÃ QRCode</h2>
+    <div class="controls">
+        <input type="file" id="fileInput" accept=".xlsx,.xls">
+        <select id="sheetSelect" style="display:none;"></select>
+        <button onclick="window.print()">IN NHÃN DÁN</button>
+    </div>
+    <div class="page" id="labelsContainer"></div>
+</div>
+
+<script>
+let workbook;
+let labelCounter = 1;
+
+document.getElementById('fileInput').addEventListener('change', handleFile);
+document.getElementById('sheetSelect').addEventListener('change', loadSheet);
+
+function handleFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        const data = evt.target.result;
+        workbook = XLSX.read(data, { type: 'binary' });
+
+        const sheetSelect = document.getElementById('sheetSelect');
+        sheetSelect.innerHTML = '';
+
+        workbook.SheetNames.forEach((name) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            sheetSelect.appendChild(opt);
+        });
+
+        sheetSelect.style.display = 'inline-block';
+        sheetSelect.selectedIndex = 0;
+        loadSheet();
+    };
+    reader.readAsBinaryString(file);
+}
+
+function loadSheet() {
+    const sheetName = document.getElementById('sheetSelect').value;
+    const sheet = workbook.Sheets[sheetName];
+    const json = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+    const container = document.getElementById('labelsContainer');
+    container.innerHTML = '';
+    labelCounter = 1;
+
+    json.forEach((row, i) => {
+        if (i === 0) return; 
+        const supplier = row[8] || '';
+        const partNo = row[7] || '';
+        const drawing = row[1] || '';
+        const poNo = row[5] || '';
+        const rev = row[9] || '';
+        const qty = row[2] || '';
+        const date = row[3] || '';
+
+        const textContent = 
+`Supplier: ${supplier}
+Part No.: ${partNo}
+Drawing: ${drawing}
+PO No: ${poNo}
+Rev: ${rev}
+Quantity: ${qty}
+Date: ${date}`;
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'label';
+
+        const numberDiv = document.createElement('div');
+        numberDiv.className = 'label-number';
+        numberDiv.textContent = labelCounter++;
+        labelDiv.appendChild(numberDiv);
+
+        const qrDiv = document.createElement('div');
+        qrDiv.className = 'qr';
+        labelDiv.appendChild(qrDiv);
+
+        new QRCode(qrDiv, {
+            text: textContent,
+            width: 100,
+            height: 100
+        });
+
+        const textDiv = document.createElement('div');
+        textDiv.className = 'text';
+        textDiv.innerText = textContent;
+        labelDiv.appendChild(textDiv);
+
+        container.appendChild(labelDiv);
+    });
+}
+</script>
+
+</body>
+</html>
